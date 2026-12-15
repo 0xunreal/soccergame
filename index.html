@@ -37,7 +37,8 @@ header{background:linear-gradient(180deg,#112e50,#091b36);border-bottom:1px soli
 #time{font:normal 32px/1.05 Impact,"Arial Black",sans-serif;font-variant-numeric:tabular-nums;letter-spacing:.04em}
 #half,.small{font-size:11px;letter-spacing:.13em;text-transform:uppercase;font-weight:800}
 #half{color:var(--yellow)}
-#arena{position:relative;min-height:0;background:#0b2947;isolation:isolate;touch-action:none}
+#arena{position:relative;min-height:0;background:#0b2947;isolation:isolate;touch-action:none;overflow:hidden}
+#ground{transform-origin:center}
 canvas{display:block;width:100%;height:100%;position:absolute;inset:0}
 #game{cursor:grab;touch-action:none}
 #game:active{cursor:grabbing}
@@ -104,6 +105,53 @@ dialog button,select{display:flex;align-items:center;width:100%;padding:12px 14p
 }
 @media(max-height:500px) and (max-width:690px){.brand div,.stage span,.stage svg:last-child{display:none}.stage svg:first-child{display:block}.stage{padding:0 6px}.gauge{width:95px}}
 @media(max-width:350px){.team{padding:0 4px;gap:3px}.team strong{font-size:24px}}
+.tools{display:flex;align-items:center;gap:6px;flex:none}
+.zoom{display:flex;border:1px solid #ffffff36;border-radius:22px;background:#193856;align-items:center}
+.zoom button{height:40px;width:40px;font-size:23px;padding:0}
+.zoom button:disabled{opacity:.42;cursor:default}
+#resetZoom{font-size:14px;color:var(--yellow);width:48px}
+#full svg{fill:none;stroke:currentColor;stroke-width:2.4}
+#full[aria-pressed=true]{color:var(--yellow)}
+@media(max-width:850px) and (min-height:501px){
+ footer{height:112px;padding:8px 12px;grid-template-columns:1fr auto auto;gap:5px 9px}
+ .info{grid-column:1/3}#help{grid-area:1/3}.gauge{grid-area:2/1;min-width:0;gap:6px}
+ .tools{grid-area:2/2/3/4;justify-content:flex-end}
+ .zoom button{width:37px;height:36px}#resetZoom{width:44px}
+ .gauge .small{display:grid;gap:1px}#pct{text-align:left}
+ #bars{gap:2px}#bars i{height:14px}
+}
+@media(max-height:730px) and (max-width:850px) and (min-height:501px){
+ footer{height:98px;padding:5px 10px}
+}
+@media(max-height:500px){
+ .zoom button{height:32px;width:34px}#resetZoom{width:40px;font-size:12px}
+ .info{gap:6px}.gauge{width:100px;margin-right:0}
+}
+@media(max-height:500px) and (max-width:655px){#tip{display:none}.gauge{max-width:80px}}
+body.focus #tip,body.focus .brand{display:none}
+body.focus header{height:52px;padding:0;align-items:center}
+body.focus .scoreboard{bottom:auto}
+body.focus .clock{height:46px;padding:2px}
+body.focus #time{font-size:23px}
+body.focus .team{height:38px}
+body.focus .actions{display:flex;position:absolute;right:10px}
+body.focus #stage{display:none}
+body.focus footer{display:flex;gap:6px;height:54px;padding:4px 9px}
+body.focus .gauge{width:15%;margin:0}
+body.focus .gauge .small,body.focus #help{display:none}
+body.focus #bars{margin:0}
+@media(max-width:600px){
+ body.focus .scoreboard{left:6px;transform:none}
+ body.focus .team{padding:0 6px;gap:5px;font-size:14px}
+ body.focus .flag{width:19px;height:14px}
+ body.focus .team strong{font-size:22px}
+ body.focus .clock{min-width:72px}
+ body.focus #status{display:none}
+ body.focus .info{margin:0}
+ body.focus .gauge{flex:1;margin:0 6px}
+ body.focus .badge{width:36px}
+}
+@media(max-height:500px){body.focus header,body.focus footer{height:46px}}
 </style>
 </head>
 <body>
@@ -132,6 +180,14 @@ dialog button,select{display:flex;align-items:center;width:100%;padding:12px 14p
  <footer>
   <div class="info"><div class="badge"><b></b></div><div aria-live="polite"><div id="status"></div><div id="tip"></div></div></div>
   <div class="gauge"><div class="small">Lövőerő <span id="pct">0%</span></div><div id="bars"></div></div>
+  <div class="tools">
+   <div class="zoom" role="group" aria-label="Pályanagyítás">
+    <button id="minus" aria-label="Kicsinyítés">−</button>
+    <button id="resetZoom" aria-label="Teljes pálya" title="Teljes pálya">1×</button>
+    <button id="plus" aria-label="Nagyítás">+</button>
+   </div>
+   <button id="full" class="icon" aria-label="Teljes képernyő" title="Teljes képernyő" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M3 9V3H9M15 3H21V9M21 15V21H15M9 21H3V15"/></svg></button>
+  </div>
   <button class="icon" id="help" aria-label="Játékszabályok">?</button>
  </footer>
 </main>
@@ -210,6 +266,8 @@ const W=1000,H=640,C=H/2,R=24,B=16,G=104,step=1/120;
 const clamp=(v,lo,hi)=>Math.max(lo,Math.min(v,hi));
 const len=Math.hypot, TAU=2*Math.PI;
 let width,height,scale,dpr,vertical,flip,drag,locked;
+let fit,zoom=1,panX=0,panY=0,pinch=null,tracking=false;
+const fingers=new Map();
 let cup=newCup(), kits, score, half, remain, first, state, turn, wait, turnTime, pens, penaltyN;
 let players,ball,bodies,selected,playTime,goal,accum=0,stamp=0,stalled,origin;
 const stripe=(a,b,c,dir='bottom')=>'linear-gradient(to '+dir+','+a+' 33.3%,'+b+' 33.3% 66.7%,'+c+' 66.7%)';
@@ -255,24 +313,83 @@ function gradient(g,...cols){cols.forEach((v,i)=>g.addColorStop(i/(cols.length-1
 // World coordinates always run along the pitch. The camera follows the home attack.
 function project(x,y){
  let a=(x-W/2)*scale*flip, b=(y-C)*scale*flip;
- return vertical?[width/2+b,height/2-a]:[width/2+a,height/2+b];
+ return [width/2+panX+(vertical?b:a),height/2+panY+(vertical?-a:b)];
 }
 function world(e){
  const r=game.getBoundingClientRect();
- const a=(e.clientX-r.left-width/2)/scale*flip,b=(e.clientY-r.top-height/2)/scale*flip;
+ const a=(e.clientX-r.left-width/2-panX)/scale*flip,b=(e.clientY-r.top-height/2-panY)/scale*flip;
  return {x:W/2+(vertical?-b:a),y:C+(vertical?a:b)};
+}
+function camera(z,x,y){
+ zoom=clamp(z,1,3);scale=fit*zoom;
+ const mx=Math.max(0,((vertical?H+60:W+122)*scale-width)/2);
+ const my=Math.max(0,((vertical?W+110:H+76)*scale-height)/2);
+ panX=clamp(x,-mx,mx);panY=clamp(y,-my,my);
+ field.style.transform='translate('+panX+'px,'+panY+'px) scale('+zoom+')';
+ const label=Number(zoom.toFixed(2)).toLocaleString('hu-HU')+'×';
+ if($('#resetZoom').textContent!==label)$('#resetZoom').textContent=label;
+ $('#minus').disabled=zoom<=1;$('#plus').disabled=zoom>=3;
+}
+function centerBall(z=zoom){
+ const [x,y]=project(ball.x,ball.y);
+ camera(z,(width/2+panX-x)*z/zoom,(height/2+panY-y)*z/zoom);
+ if(state==='aim'&&z>1){
+   // Keep the intended shooter in view while leaving the ball on screen.
+   const [sx,sy]=project(selected.x,selected.y);
+   const pad=(R+10)*scale;
+   const shift=(p,size)=>{
+     const max=Math.max(0,size/2-pad);
+     return clamp(clamp(p,pad,size-pad)-p,-max,max);
+   };
+   camera(z,panX+shift(sx,width),panY+shift(sy,height));
+ }
+}
+function changeZoom(z){
+ if(drag||pinch)return;
+ centerBall(clamp(z,1,3));
+}
+$('#minus').onclick=()=>changeZoom(zoom-.5);
+$('#plus').onclick=()=>changeZoom(zoom+.5);
+$('#resetZoom').onclick=()=>changeZoom(1);
+game.addEventListener('wheel',e=>{
+ if(e.ctrlKey||e.metaKey)return;
+ e.preventDefault();
+ changeZoom(zoom-Math.sign(e.deltaY)*.25);
+},{passive:false});
+function focusMode(on){
+ document.body.classList.toggle('focus',on);
+ const b=$('#full');
+ b.setAttribute('aria-pressed',String(on));
+ b.title=on?'Vissza normál nézetre':'Teljes képernyő';
+ b.setAttribute('aria-label',b.title);
+ b.querySelector('path').setAttribute('d',on?'M3 9H9V3M15 3V9H21M21 15H15V21M9 21V15H3':'M3 9V3H9M15 3H21V9M21 15V21H15M9 21H3V15');
+}
+$('#full').onclick=async()=>{
+ const root=document.documentElement;
+ try{
+   if(document.fullscreenElement)await document.exitFullscreen();
+   else if(document.webkitFullscreenElement)document.webkitExitFullscreen();
+   else if(document.body.classList.contains('focus'))focusMode(false);
+   else if(root.requestFullscreen)await root.requestFullscreen();
+   else if(root.webkitRequestFullscreen)root.webkitRequestFullscreen();
+   else focusMode(true);
+ }catch{focusMode(true)}
+};
+for(const name of ['fullscreenchange','webkitfullscreenchange']){
+ document.addEventListener(name,()=>focusMode(!!(document.fullscreenElement||document.webkitFullscreenElement)));
 }
 function resize(){
  width=game.clientWidth;height=game.clientHeight;
  if(!width||!height)return;
  vertical=height>width;
- scale=vertical?Math.min(width/(H+60),height/(W+110)):Math.min(width/(W+122),height/(H+76));
+ fit=scale=vertical?Math.min(width/(H+60),height/(W+110)):Math.min(width/(W+122),height/(H+76));
  dpr=Math.min(window.devicePixelRatio||1,3,Math.sqrt(8500000/(width*height)));
  for(const canvas of [field,game]){
    canvas.width=Math.round(width*dpr);canvas.height=Math.round(height*dpr);
    canvas.getContext('2d').setTransform(dpr,0,0,dpr,0,0);
  }
- drag=null;power(0);paintField();draw(0);
+ fingers.clear();pinch=drag=null;panX=panY=0;
+ power(0);paintField();scale=fit*zoom;centerBall();draw(0);
 }
 function paintField(){
  const c=field.getContext('2d');
@@ -397,7 +514,7 @@ function drawDisc(p,t){
    ring(c,0,0,.66,light(k.color)?'#1e3765ad':'#ffef9ddd',.045);
  }
  c.fillStyle=light(k.color)?'#10284c':'#fff';c.textAlign='center';c.textBaseline='middle';
- c.font='900 '+(p.num>=10?.91:1.04)+'px "Arial Black", Arial, sans-serif';
+ c.font='900 '+(p.num>=10?.97:1.12)+'px "Arial Black", Arial, sans-serif';
  c.scale(.94,1);c.fillText(String(p.num),0,.055);c.restore();
 }
 function drawBall(){
@@ -451,6 +568,12 @@ function drawAim(){
  c.restore()
 }
 function draw(t){
+ if(zoom>1&&tracking&&!pinch&&!drag){
+   const [x,y]=project(ball.x,ball.y);
+   const dx=width/2-x,dy=height/2-y;
+   camera(zoom,panX+dx*.22,panY+dy*.22);
+   if(state!=='motion')tracking=false;
+ }
  ctx.clearRect(0,0,width,height);
  if(drag?.power)drawAim();
  for(const p of players)drawDisc(p,t);
@@ -477,6 +600,7 @@ function startMatch(){
  hideNotice();shirtColors();kickoff(0);resize();
 }
 function startTurn(i){
+ tracking=false;
  turn=i;turnTime=5;drag=null;locked=false;goal=-1;wait=.85;
  state=turn?'cpu':'aim';power(0);
  const cost=p=>{
@@ -485,6 +609,7 @@ function startTurn(i){
  };
  selected=players.filter(p=>p.side===0).sort((a,b)=>cost(a)-cost(b))[0];
  origin={x:ball.x,y:ball.y};
+ if(zoom>1&&fit&&!pinch)centerBall();
  updateStatus();clock();
 }
 const distance=(p,q)=>len(p.x-q.x,p.y-q.y);
@@ -492,6 +617,7 @@ const speed=k=>245+k*1480;
 const dragK=1.65, decel=137;
 const travel=v=>(v-(decel/dragK)*Math.log(1+v*dragK/decel))/dragK;
 function shoot(p,dx,dy,powerRatio){
+ tracking=true;
  drag=null;first=false;playTime=0;state='motion';
  const v=speed(powerRatio);
  p.vx=v*dx;p.vy=v*dy;
@@ -645,27 +771,46 @@ function tick(dt){
    break;
  }
 }
+function gesture(){
+ const [a,b]=fingers.values(),r=game.getBoundingClientRect();
+ return {x:(a.clientX+b.clientX)/2-r.left-width/2,y:(a.clientY+b.clientY)/2-r.top-height/2,
+   d:Math.max(1,len(a.clientX-b.clientX,a.clientY-b.clientY))};
+}
 function pointerDown(e){
- if(state!=='aim'||drag||modal.open||e.button!==0||!e.isPrimary)return;
+ if(modal.open||e.button!==0||fingers.size>=2)return;
+ fingers.set(e.pointerId,e);game.setPointerCapture(e.pointerId);
+ if(fingers.size===2){
+   cancelAim();tracking=false;
+   pinch={...gesture(),zoom,panX,panY};return;
+ }
+ if(state!=='aim'||drag||!e.isPrimary)return;
  const pos=world(e);
  const p=players.filter(p=>p.side===0).sort((a,b)=>distance(a,pos)-distance(b,pos))[0];
- const tap=distance(pos,p)<=Math.max(R+4,23/scale)?p:null;
+ const tap=distance(pos,p)<=Math.max(R+4,26/scale)?p:null;
  if(!locked&&tap)selected=tap;
  drag={...pos,id:e.pointerId,dx:0,dy:0,power:0,tap};
- game.setPointerCapture(e.pointerId);
  updateStatus();
 }
 function pointerMove(e){
+ if(!fingers.has(e.pointerId))return;
+ fingers.set(e.pointerId,e);
+ if(pinch){
+   if(fingers.size<2)return;
+   const g=gesture(),z=clamp(pinch.zoom*g.d/pinch.d,1,3);
+   camera(z,g.x+(pinch.panX-pinch.x)*z/pinch.zoom,g.y+(pinch.panY-pinch.y)*z/pinch.zoom);
+   return;
+ }
  if(drag?.id!==e.pointerId)return;
  const pos=world(e),dx=drag.x-pos.x,dy=drag.y-pos.y,d=len(dx,dy);
- const length=d*scale,min=7,max=clamp(146*scale,70,152);
+ const length=d*scale,min=7,max=clamp(146*fit,70,152);
  drag.dx=dx/(d||1);drag.dy=dy/(d||1);
  drag.power=clamp((length-min)/(max-min),0,1);power(drag.power);
  if(drag.power>0)drag.tap=null;
 }
 function pointerUp(e){
- if(drag?.id!==e.pointerId)return;
+ if(drag?.id!==e.pointerId){releasePointer(e);return}
  pointerMove(e);
+ fingers.delete(e.pointerId);
  const {dx,dy,power:k,tap}=drag;drag=null;
  if(k>0)shoot(selected,dx,dy,k);
  else{
@@ -674,11 +819,16 @@ function pointerUp(e){
  }
 }
 function cancelAim(){drag=null;power(0)}
+function releasePointer(e){
+ fingers.delete(e.pointerId);
+ if(fingers.size<2)pinch=null;
+ if(drag?.id===e.pointerId)cancelAim();
+}
 game.addEventListener('pointerdown',pointerDown);
 game.addEventListener('pointermove',pointerMove);
 game.addEventListener('pointerup',pointerUp);
-game.addEventListener('pointercancel',e=>{if(drag?.id===e.pointerId)cancelAim()});
-game.addEventListener('lostpointercapture',e=>{if(drag?.id===e.pointerId)cancelAim()});
+game.addEventListener('pointercancel',releasePointer);
+game.addEventListener('lostpointercapture',releasePointer);
 game.addEventListener('contextmenu',e=>e.preventDefault());
 const badge=$('.badge'), counter=$('.badge b'), timer=$('#time'), note=$('#notice');
 $('#bars').innerHTML='<i></i>'.repeat(14);
@@ -754,6 +904,7 @@ function confirmRestart(){
 }
 function help(){
  show('Így játssz','<p><b>Húzd hátra</b> az egyik saját korongot. Elengedéskor az ellenkező irányba indul. A hosszabb húzás erősebb lövést ad. A fehér pontok az irányt jelzik.</p>'+
+ '<p><b>Nagyítás.</b> Két ujjal nagyíthatsz és mozgathatod a pályát. A + és − a labdára központosít. A szorzóra koppintva újra látod a teljes pályát. A keret ikon teljes képernyőre vagy kompakt nézetre vált.</p>'+
  '<p><b>A pálya szélén</b> koppints a korongra, majd a pálya közepén húzz. Ha visszaviszed az ujjad a húzás kezdetéhez, elengedéskor a korong helyben marad.</p>'+
  '<p><b>Felváltva lőttök.</b> Az első lövéssel indul az óra. Utána 5 másodperced van lépni. A palánkról a labda és a korong is visszapattan.</p>'+
  '<p><b>2 × 90 másodperc.</b> A már elindított lövés még számít. Félidőben a kamera is fordul, így továbbra is '+(vertical?'felfelé':'jobbra')+' támadsz.</p>'+
