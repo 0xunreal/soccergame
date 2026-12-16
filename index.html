@@ -152,6 +152,68 @@ body.focus #bars{margin:0}
  body.focus .badge{width:36px}
 }
 @media(max-height:500px){body.focus header,body.focus footer{height:46px}}
+#mode{border-radius:24px;padding:0 14px;min-height:40px;background:#193856;border:1px solid #ffffff36;white-space:nowrap;font-size:14px}
+#mode::after{content:'⌄';color:var(--yellow);transform:translateY(-2px)}
+.choices{display:flex;gap:8px;margin-bottom:16px}
+.choices button{flex:1;padding:10px 4px;margin:0}
+.choices [aria-pressed=true]{border-color:var(--yellow);color:var(--yellow);background:#173655}
+dialog label{display:block;margin:12px 0}
+.team.active{box-shadow:inset 0 -3px var(--yellow)}
+@media(max-width:850px),(max-height:500px),(pointer:coarse){
+ main{position:relative;display:block}
+ #arena{height:100%}
+ body main header,body main footer,body.focus main header,body.focus main footer{
+  position:absolute;left:env(safe-area-inset-left);right:env(safe-area-inset-right);height:40px;
+  padding:0 8px;display:flex;align-items:center;justify-content:space-between;background:none;border:0;box-shadow:none;
+  pointer-events:none;gap:4px;transition:opacity .15s}
+ main header{top:calc(env(safe-area-inset-top) + 4px)}
+ main footer{bottom:calc(env(safe-area-inset-bottom) + 4px)}
+ main header button,main footer button{pointer-events:auto}
+ main .brand,main #help,main #tip,main .gauge,main .zoom,main .info,body.focus main .gauge,main .stage span,main .stage svg:last-child{display:none}
+ main .stage svg:first-child{display:block;width:21px}
+ main .actions,body.focus main .actions{position:static;width:100%;justify-content:space-between}
+ main .icon,main #stage,body.focus main #stage,main #mode,main .info,main .zoom,main .team,main .clock{
+   background:#071b32d9;box-shadow:0 2px 6px #04112840;border:1px solid #ffffff36}
+ main .icon,main #stage,body.focus main #stage{display:flex;width:38px;height:38px;padding:0;border-radius:50%}
+ main .scoreboard,body.focus main .scoreboard{left:50%;bottom:auto;transform:translateX(-50%);filter:none}
+ main .team,main .team.away,body.focus main .team{height:32px;gap:5px;font-size:13px;padding:0 8px}
+ main .team.active{box-shadow:inset 0 -3px var(--yellow)}
+ main .team strong,body.focus main .team strong{font-size:20px;min-width:12px}
+ main .flag,body.focus main .flag{width:20px;height:14px}
+ main .clock,body.focus main .clock{min-width:68px;height:39px;padding:2px}
+ main #time,body.focus main #time{font-size:20px}
+ main #half{font-size:8px}
+ main .tools{margin-left:auto}
+ main #mode{color:#fff;font-size:13px;min-height:37px}
+ body.playing #mode{display:none}
+ body.playing .info{display:flex;gap:6px;border-radius:20px;padding:3px 10px 3px 3px;margin:0}
+ main .badge,body.focus main .badge{width:30px;padding:2px}
+ main .badge b{font-size:15px}main .badge svg{width:17px}
+ main #status,body.focus main #status{display:block;font-size:13px;margin:0}
+ main #status{font-size:0!important}
+ main #status::before{content:attr(data-short);font-size:13px}
+ main .tools .zoom{display:flex}
+ body:not(.zoomed) main #minus,body:not(.zoomed) main #resetZoom{display:none}
+ main .tools .zoom button{height:36px;width:36px}
+ body.aiming main header,body.aiming main footer{opacity:.22}
+ body.aiming main button{pointer-events:none}
+ body.playing main #stage{visibility:hidden}
+ @media(max-width:370px){main .flag{display:none}}
+ @media(orientation:landscape){
+  body main header,body main footer,body.focus main header,body.focus main footer{width:78px;height:auto;top:calc(env(safe-area-inset-top) + 5px);bottom:calc(env(safe-area-inset-bottom) + 5px);flex-direction:column;padding:0}
+  body main header,body.focus main header{right:auto}
+  body main footer,body.focus main footer{left:auto}
+  main .scoreboard,body.focus main .scoreboard{position:static;transform:none;flex-direction:column;gap:3px}
+  main .team,main .team.away,body.focus main .team{width:68px;border-radius:9px;flex-direction:row}
+  main .flag{display:none}
+  main .actions,body.focus main .actions{flex-direction:column;gap:5px}
+  main .tools{margin:0;flex-direction:column}
+  main .zoom{flex-direction:column}
+  main #mode{white-space:normal;padding:5px;width:68px;font-size:12px}
+  body.playing .info{flex-direction:column;padding:5px 6px;max-width:72px;text-align:center;border-radius:14px}
+  main #status::before{font-size:11px}
+ }
+}
 </style>
 </head>
 <body>
@@ -178,6 +240,7 @@ body.focus #bars{margin:0}
   <div id="notice"></div>
  </div>
  <footer>
+  <button id="mode" aria-label="Játékmód és csapatok">Gép ellen</button>
   <div class="info"><div class="badge"><b></b></div><div aria-live="polite"><div id="status"></div><div id="tip"></div></div></div>
   <div class="gauge"><div class="small">Lövőerő <span id="pct">0%</span></div><div id="bars"></div></div>
   <div class="tools">
@@ -269,6 +332,8 @@ let width,height,scale,dpr,vertical,flip,drag,locked;
 let fit,zoom=1,panX=0,panY=0,pinch=null,tracking=false;
 const fingers=new Map();
 let cup=newCup(), kits, score, half, remain, first, state, turn, wait, turnTime, pens, penaltyN;
+let duo=false, rival=1;
+const mobile=matchMedia('(max-width:850px),(max-height:500px),(pointer:coarse)');
 let players,ball,bodies,selected,playTime,goal,accum=0,stamp=0,stalled,origin;
 const stripe=(a,b,c,dir='bottom')=>'linear-gradient(to '+dir+','+a+' 33.3%,'+b+' 33.3% 66.7%,'+c+' 66.7%)';
 const flags={
@@ -289,7 +354,7 @@ function tone(hex,k){return 'rgb('+rgb(hex).map(v=>Math.round(k>0?v+(255-v)*k:v*
 function light(hex){let [r,g,b]=rgb(hex);return .299*r+.587*g+.114*b>155}
 function shirtColors(){
  const m=cup.matches[cup.stage][0];
- kits=[{...teams[m.a]},{...teams[m.b]}];
+ kits=[{...teams[m.a]},{...teams[duo?rival:m.b]}];
  const a=rgb(kits[0].color),b=rgb(kits[1].color);
  if(len(...a.map((v,i)=>v-b[i]))<125){
    kits[1].trim=kits[1].color;
@@ -302,7 +367,8 @@ function shirtColors(){
    el.querySelector('.flag').style.background=flags[k.code];
    el.title=k.name;
  });
- $('#stage span').textContent=rounds[cup.stage];
+ $('#stage span').textContent=duo?'Csapatok':rounds[cup.stage];
+ $('#mode').textContent=duo?'2 játékos':'Gép ellen';
 }
 function path(c,x,y,r){c.beginPath();c.arc(x,y,r,0,TAU)}
 function dot(c,x,y,r,color){path(c,x,y,r);c.fillStyle=color;c.fill()}
@@ -322,6 +388,7 @@ function world(e){
 }
 function camera(z,x,y){
  zoom=clamp(z,1,3);scale=fit*zoom;
+ document.body.classList.toggle('zoomed',zoom>1);
  const mx=Math.max(0,((vertical?H+60:W+122)*scale-width)/2);
  const my=Math.max(0,((vertical?W+110:H+76)*scale-height)/2);
  panX=clamp(x,-mx,mx);panY=clamp(y,-my,my);
@@ -383,13 +450,17 @@ function resize(){
  if(!width||!height)return;
  vertical=height>width;
  fit=scale=vertical?Math.min(width/(H+60),height/(W+110)):Math.min(width/(W+122),height/(H+76));
+ if(mobile.matches){
+   vertical=matchMedia('(orientation:portrait)').matches;
+   fit=scale=vertical?Math.min(width/(H+36),(height-92)/(W+90)):Math.min((width-158)/(W+90),height/(H+36));
+ }
  dpr=Math.min(window.devicePixelRatio||1,3,Math.sqrt(8500000/(width*height)));
  for(const canvas of [field,game]){
    canvas.width=Math.round(width*dpr);canvas.height=Math.round(height*dpr);
    canvas.getContext('2d').setTransform(dpr,0,0,dpr,0,0);
  }
  fingers.clear();pinch=drag=null;panX=panY=0;
- power(0);paintField();scale=fit*zoom;centerBall();draw(0);
+ power(0);paintField();scale=fit*zoom;centerBall();updateStatus();draw(0);
 }
 function paintField(){
  const c=field.getContext('2d');
@@ -596,18 +667,19 @@ function kickoff(side){
  ball=body(-1,0,500,C);bodies=[...players,ball];startTurn(side);
 }
 function startMatch(){
+ zoom=1;
  half=1;flip=1;remain=90;score=[0,0];first=true;pens=null;goal=-1;penaltyN=0;
  hideNotice();shirtColors();kickoff(0);resize();
 }
 function startTurn(i){
  tracking=false;
  turn=i;turnTime=5;drag=null;locked=false;goal=-1;wait=.85;
- state=turn?'cpu':'aim';power(0);
+ state=turn&&!duo?'cpu':'aim';power(0);
  const cost=p=>{
    const d=distance(p,ball)||1;
-   return d+Math.max(0,.8-(ball.x-p.x)*flip/d)*480+(p.num===1&&d>195?235:0);
+   return d+Math.max(0,.8-(ball.x-p.x)*flip*(turn?-1:1)/d)*480+(p.num===1&&d>195?235:0);
  };
- selected=players.filter(p=>p.side===0).sort((a,b)=>cost(a)-cost(b))[0];
+ selected=players.filter(p=>p.side===turn).sort((a,b)=>cost(a)-cost(b))[0];
  origin={x:ball.x,y:ball.y};
  if(zoom>1&&fit&&!pinch)centerBall();
  updateStatus();clock();
@@ -785,7 +857,7 @@ function pointerDown(e){
  }
  if(state!=='aim'||drag||!e.isPrimary)return;
  const pos=world(e);
- const p=players.filter(p=>p.side===0).sort((a,b)=>distance(a,pos)-distance(b,pos))[0];
+ const p=players.filter(p=>p.side===turn).sort((a,b)=>distance(a,pos)-distance(b,pos))[0];
  const tap=distance(pos,p)<=Math.max(R+4,26/scale)?p:null;
  if(!locked&&tap)selected=tap;
  drag={...pos,id:e.pointerId,dx:0,dy:0,power:0,tap};
@@ -834,6 +906,7 @@ const badge=$('.badge'), counter=$('.badge b'), timer=$('#time'), note=$('#notic
 $('#bars').innerHTML='<i></i>'.repeat(14);
 const bars=[...document.querySelectorAll('#bars i')];
 function power(k){
+ document.body.classList.toggle('aiming',!!(drag&&k));
  $('#pct').textContent=Math.round(100*k)+'%';
  bars.forEach((v,i)=>v.style.background=i<Math.ceil(k*bars.length)?(i<8?'#42d7ac':i<12?'#ffd442':'#ff7850'):'');
 }
@@ -853,11 +926,13 @@ function clock(){
  }
 }
 function updateStatus(){
+ document.body.classList.toggle('playing',!first);
+ for(const [i,id] of ['#home','#away'].entries())$(id).classList.toggle('active',i===turn&&['aim','cpu'].includes(state));
  $('#home strong').textContent=score[0];$('#away strong').textContent=score[1];
  $('#half').textContent=pens?'Büntetők':half+'. félidő';
  let title,tip,icon='hand';
  if(state==='aim'){
-   title=first?'Te kezdesz · '+kits[0].code:pens?'Büntetőt rúgsz':'Te jössz';
+   title=duo?kits[turn].code+' · '+(turn+1)+'. játékos':first?'Te kezdesz · '+kits[0].code:pens?'Büntetőt rúgsz':'Te jössz';
    tip=locked?'A pályán bárhol indíthatod a húzást.':first&&selected.num===9?'Húzd hátra a 9-est, majd engedd el!':'Húzd hátra a kijelölt korongot!';
  }else if(state==='cpu'){
    title='Az ellenfél jön';tip=kits[1].name+' következik.';icon='cup'
@@ -875,6 +950,7 @@ function updateStatus(){
    title='Büntetőpárbaj';tip='Felváltva lő a két csapat.';icon='cup'
  }
  $('#status').textContent=title;$('#tip').textContent=tip;
+ $('#status').dataset.short=state==='aim'?kits[turn].code+' '+(vertical?(turn?'↓':'↑'):(turn?'←':'→')):state==='cpu'?'Gép':state==='motion'?kits[turn].code:state==='break'?'Félidő':state==='goal'?'Gól!':state==='reset'?'Kezdés':'11-es';
  badge.style.setProperty('--left','100%');
  counter.innerHTML='<svg><use href="#'+icon+'"/></svg>';
  clock();
@@ -891,14 +967,34 @@ function show(title,content,actions,upper='Gombfoci VB'){
  modal.scrollTop=0;
 }
 function resume(){modal.close();stamp=performance.now();accum=0}
+function setup(){
+ let local=duo,a=cup.home,b=duo?rival:cup.matches[cup.stage][0].b;
+ const options=i=>teams.map((k,j)=>'<option value="'+j+'" '+(i===j?'selected':'')+'>'+k.name+'</option>').join('');
+ function render(){
+   const choices='<div class="choices"><button id="solo" aria-pressed="'+!local+'">Gép ellen</button><button id="duo" aria-pressed="'+local+'">2 játékos</button></div>';
+   const desc=local?'Egy készüléken, felváltva lőttök. A sárga jelölés mutatja, ki következik.':'16 válogatott, 4 győzelem a kupáig.';
+   const fields='<label>'+(local?'1. játékos':'A te csapatod')+'<select id="sideA">'+options(a)+'</select></label>'+
+     (local?'<label>2. játékos<select id="sideB">'+options(b)+'</select></label>':'');
+   const warn=first&&cup.stage===0||state==='done'?'':'<p>Az új játék lezárja a mostani '+(duo?'meccset.':'tornát.')+'</p>';
+   show('Játékmód',choices+'<p>'+desc+'</p>'+fields+warn,[
+     [local?'Meccs indítása':'VB indítása',()=>{duo=local;rival=b;cup=newCup(a);resume();startMatch()}],
+     ['Vissza',()=>state==='done'?duoResult():resume()]
+   ]);
+   $('#solo').onclick=()=>{local=false;render()};
+   $('#duo').onclick=()=>{local=true;render()};
+   $('#sideA').onchange=e=>{const next=Number(e.target.value);if(next===b)b=a;a=next;if(local)$('#sideB').value=b};
+   if(local)$('#sideB').onchange=e=>{const next=Number(e.target.value);if(next===a)a=b;b=next;$('#sideA').value=a};
+ }
+ render();
+}
 function pause(){
  if(modal.open||state==='done')return;
  show('Szünet','<p>'+kits[0].name+' <b>'+score.join(' – ')+'</b> '+kits[1].name+'</p>',[
-   ['Folytatás',resume],['VB-ág',bracket],['Játékszabályok',help],['Meccs újrakezdése',confirmRestart]
- ],rounds[cup.stage]);
+   ['Folytatás',resume],['Játékmód és csapatok',setup],...(duo?[]:[['VB-ág',bracket]]),['Játékszabályok',help],['Meccs újrakezdése',confirmRestart]
+ ],duo?'2 játékos':rounds[cup.stage]);
 }
 function confirmRestart(){
- show('Újrakezded a meccset?','<p>Az aktuális meccs eredménye elvész. A korábbi fordulók eredménye megmarad.</p>',[
+ show('Újrakezded a meccset?','<p>Az aktuális meccs eredménye elvész.</p>',[
    ['Folytatás',resume],['Újrakezdés',()=>{resume();startMatch()}]
  ]);
 }
@@ -907,8 +1003,8 @@ function help(){
  '<p><b>Nagyítás.</b> Két ujjal nagyíthatsz és mozgathatod a pályát. A + és − a labdára központosít. A szorzóra koppintva újra látod a teljes pályát. A keret ikon teljes képernyőre vagy kompakt nézetre vált.</p>'+
  '<p><b>A pálya szélén</b> koppints a korongra, majd a pálya közepén húzz. Ha visszaviszed az ujjad a húzás kezdetéhez, elengedéskor a korong helyben marad.</p>'+
  '<p><b>Felváltva lőttök.</b> Az első lövéssel indul az óra. Utána 5 másodperced van lépni. A palánkról a labda és a korong is visszapattan.</p>'+
- '<p><b>2 × 90 másodperc.</b> A már elindított lövés még számít. Félidőben a kamera is fordul, így továbbra is '+(vertical?'felfelé':'jobbra')+' támadsz.</p>'+
- '<p><b>4 győzelem kell a kupához.</b> Döntetlennél 3–3 büntető következik, majd újabb párok az első különbségig.</p>',[['Vissza a pályára',resume]]);
+ '<p><b>2 × 90 másodperc.</b> A már elindított lövés még számít. Félidőben a kamera is fordul, így a támadás iránya megmarad.</p>'+
+ '<p>'+(duo?'A két játékos ugyanazon a készüléken játszik.':'4 győzelem kell a kupához.')+' Döntetlennél 3–3 büntető következik, majd újabb párok az első különbségig.</p>',[['Vissza a pályára',resume]]);
 }
 function route(){
  return '<div class="route">'+rounds.map((_,i)=>'<span class="'+(i<=cup.stage?'lit':'')+'"></span>').join('')+'</div>';
@@ -921,8 +1017,14 @@ function bracket(){
  show(rounds[cup.stage],opt+route()+matches+'<p>Út a kupáig · '+(4-cup.stage)+' győzelem</p>',[[change?'Vissza a pályára':'Folytatás',resume]],'Világbajnokság');
  if(change)$('#country').onchange=e=>{cup=newCup(Number(e.target.value));startMatch();bracket()};
 }
+function duoResult(){
+ const result=pens||score,winner=result[0]>result[1]?0:1;
+ const detail='<p>'+kits[0].name+' <b>'+score.join(' – ')+'</b> '+kits[1].name+'</p>'+(pens?'<p>Büntetőkkel '+pens.join(' – ')+'</p>':'');
+ show(kits[winner].name+' nyert!',detail,[['Visszavágó',()=>{resume();startMatch()}],['Játékmód és csapatok',setup]],'2 játékos');
+}
 function finish(){
  state='done';updateStatus();
+ if(duo){duoResult();return}
  const result=finishRound(cup,score,pens);
  const title=result==='won'?'Világbajnok vagy!':result==='next'?'Továbbjutottál!':'Kiestél a vb-ről';
  const detail='<p>'+kits[0].name+' <b>'+score.join(' – ')+'</b> '+kits[1].name+'</p>'+(pens?'<p>Büntetőkkel '+pens.join(' – ')+'</p>':'');
@@ -932,7 +1034,8 @@ function finish(){
    show(title,detail,[['Új világbajnokság',()=>{cup=newCup(cup.home);resume();startMatch();bracket()}]],rounds[cup.stage]);
  }
 }
-$('#pause').onclick=pause;$('#stage').onclick=bracket;$('#help').onclick=help;
+$('#mode').onclick=setup;
+$('#pause').onclick=pause;$('#stage').onclick=()=>duo?setup():bracket();$('#help').onclick=help;
 modal.addEventListener('cancel',e=>{e.preventDefault();if(state!=='done')resume()});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!modal.open){e.preventDefault();pause()}});
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&!first)pause()});
