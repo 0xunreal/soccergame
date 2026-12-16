@@ -4,6 +4,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#081931">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="./manifest.webmanifest">
+<link rel="apple-touch-icon" href="./icon.png">
+<link rel="icon" href="./icon.png">
 <title>Gombfoci VB</title>
 <style>
 *{box-sizing:border-box}
@@ -214,6 +220,28 @@ dialog label{display:block;margin:12px 0}
   main #status::before{font-size:11px}
  }
 }
+html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
+#screenHint{position:absolute;z-index:3;left:calc(6px + env(safe-area-inset-left));bottom:calc(3px + env(safe-area-inset-bottom));max-width:calc(100% - 60px - env(safe-area-inset-left) - env(safe-area-inset-right));padding:3px 6px;border-radius:8px;background:#061932ed;text-align:center;font-size:12px;line-height:1.2;pointer-events:none}
+@media(orientation:landscape){#screenHint{left:auto;right:calc(1px + env(safe-area-inset-right));bottom:auto;top:calc(6px + env(safe-area-inset-top));width:58px;padding:4px 2px;overflow-wrap:anywhere;hyphens:auto;font-size:11px}}
+@media(max-width:850px),(max-height:500px),(pointer:coarse){
+ body.focus main #stage,body.focus main #mode,body.focus main .flag,body.focus:not(.zoomed) main .tools .zoom{display:none}
+ body.focus main .actions{justify-content:flex-end}
+ body.focus main .tools{margin-left:auto}
+ body.focus main .team{height:25px;padding:0 6px;font-size:12px}
+ body.focus main .team strong{font-size:17px}
+ body.focus main .clock{height:30px;min-width:55px;gap:0;padding:0 3px}
+ body.focus main #time{font-size:16px}
+ body.focus main #half{font-size:7px}
+ body.focus main .icon{width:34px;height:34px;opacity:.78}
+ body.focus main header,body.focus main footer{height:34px}
+ @media(orientation:landscape){
+  body.focus main header,body.focus main footer{height:auto;width:60px}
+  body.focus main .team{width:55px;gap:2px;padding:0 3px}
+  body.focus main .tools{margin:0}
+  body.focus main footer{justify-content:flex-end}
+  body.focus.playing main footer{justify-content:space-between}
+ }
+}
 </style>
 </head>
 <body>
@@ -222,6 +250,7 @@ dialog label{display:block;margin:12px 0}
  <symbol id="hand" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 8a5 5 0 0 1 10 0M10 22l-5.8-7a1.8 1.8 0 0 1 2.6-2.4l1.5 1.3V8a1.7 1.7 0 0 1 3.4 0v4l6 1.3q2 .5 1.6 3L18 22z"/></g></symbol>
 </defs></svg>
 <main>
+ <div id="screenHint" role="status" hidden></div>
  <header>
   <div class="brand"><svg><use href="#cup"/></svg><div>GOMBFOCI <span>VB</span></div></div>
   <div class="scoreboard" aria-label="Eredmény">
@@ -423,24 +452,45 @@ game.addEventListener('wheel',e=>{
  e.preventDefault();
  changeZoom(zoom-Math.sign(e.deltaY)*.25);
 },{passive:false});
+const standalone=()=>navigator.standalone===true||matchMedia('(display-mode: standalone)').matches;
+const nativeScreen=()=>document.fullscreenElement||document.webkitFullscreenElement;
+let hintTimeout;
 function focusMode(on){
+ const changed=on!==document.body.classList.contains('focus');
  document.body.classList.toggle('focus',on);
+ if(changed)resize();
+ $('#screenHint').hidden=true;
  const b=$('#full');
  b.setAttribute('aria-pressed',String(on));
  b.title=on?'Vissza normál nézetre':'Teljes képernyő';
  b.setAttribute('aria-label',b.title);
  b.querySelector('path').setAttribute('d',on?'M3 9H9V3M15 3V9H21M21 15H15V21M9 21V15H3':'M3 9V3H9M15 3H21V9M21 15V21H15M9 21H3V15');
 }
+function compactScreen(){
+ focusMode(true);
+ if(standalone())return;
+ const hint=$('#screenHint');
+ const ios=/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+ if(!first||zoom>1)return;
+ hint.textContent=ios?'Megosztás → Főképernyőhöz adás. Indítsd az ikonról a címsor nélküli játékhoz.':'Kompakt nézet aktív.';
+ hint.hidden=false;clearTimeout(hintTimeout);
+ hintTimeout=setTimeout(()=>hint.hidden=true,6500);
+}
 $('#full').onclick=async()=>{
  const root=document.documentElement;
+ if(nativeScreen()){
+   try{await (document.exitFullscreen||document.webkitExitFullscreen).call(document)}catch{focusMode(!!nativeScreen())}
+   return;
+ }
+ if(document.body.classList.contains('focus')){focusMode(false);return}
+ if(standalone()){focusMode(true);return}
  try{
-   if(document.fullscreenElement)await document.exitFullscreen();
-   else if(document.webkitFullscreenElement)document.webkitExitFullscreen();
-   else if(document.body.classList.contains('focus'))focusMode(false);
-   else if(root.requestFullscreen)await root.requestFullscreen();
-   else if(root.webkitRequestFullscreen)root.webkitRequestFullscreen();
-   else focusMode(true);
- }catch{focusMode(true)}
+   if(document.fullscreenEnabled&&root.requestFullscreen)await root.requestFullscreen();
+   else if(document.webkitFullscreenEnabled&&root.webkitRequestFullscreen)await root.webkitRequestFullscreen();
+   else return compactScreen();
+   if(nativeScreen())focusMode(true);
+   else setTimeout(()=>{if(!nativeScreen()&&!document.body.classList.contains('focus'))compactScreen()},450);
+ }catch{compactScreen()}
 };
 for(const name of ['fullscreenchange','webkitfullscreenchange']){
  document.addEventListener(name,()=>focusMode(!!(document.fullscreenElement||document.webkitFullscreenElement)));
@@ -452,7 +502,8 @@ function resize(){
  fit=scale=vertical?Math.min(width/(H+60),height/(W+110)):Math.min(width/(W+122),height/(H+76));
  if(mobile.matches){
    vertical=matchMedia('(orientation:portrait)').matches;
-   fit=scale=vertical?Math.min(width/(H+36),(height-92)/(W+90)):Math.min((width-158)/(W+90),height/(H+36));
+   const compact=document.body.classList.contains('focus');
+   fit=scale=vertical?Math.min(width/(H+(compact?10:36)),(height-(compact?80:92))/(W+90)):Math.min((width-(compact?122:158))/(W+90),height/(H+(compact?10:36)));
  }
  dpr=Math.min(window.devicePixelRatio||1,3,Math.sqrt(8500000/(width*height)));
  for(const canvas of [field,game]){
@@ -557,6 +608,29 @@ function paintField(){
  }
  c.restore();
 }
+// Cache the visible glyph bounds, independent of platform font baselines.
+const jerseyNumbers=new Map();
+function numberImage(num,dark){
+ const key=dark?-num:num;
+ if(jerseyNumbers.has(key))return jerseyNumbers.get(key);
+ const img=document.createElement('canvas');
+ img.width=256;img.height=192;
+ const c=img.getContext('2d');
+ c.font='900 144px "Arial Black", Arial, sans-serif';
+ c.fillStyle=dark?'#10284c':'#fff';c.textAlign='center';
+ c.fillText(String(num),128,150);
+ const pixels=c.getImageData(0,0,img.width,img.height).data;
+ let left=img.width,top=img.height,right=0,bottom=0;
+ for(let y=0;y<img.height;y++)for(let x=0;x<img.width;x++){
+   if(pixels[(y*img.width+x)*4+3]<32)continue;
+   left=Math.min(left,x);right=Math.max(right,x);
+   top=Math.min(top,y);bottom=Math.max(bottom,y);
+ }
+ const w=right-left+1,h=bottom-top+1;
+ const height=num>=10?.72:.82,width=Math.min(1.09,height*w/h);
+ const args=[img,left,top,w,h,-width/2,-height/2,width,height];
+ jerseyNumbers.set(key,args);return args;
+}
 function drawDisc(p,t){
  const [x,y]=project(p.x,p.y);
  const k=kits[p.side], r=R*scale,sel=p===selected&&state==='aim';
@@ -584,9 +658,7 @@ function drawDisc(p,t){
  if(p.num===1){
    ring(c,0,0,.66,light(k.color)?'#1e3765ad':'#ffef9ddd',.045);
  }
- c.fillStyle=light(k.color)?'#10284c':'#fff';c.textAlign='center';c.textBaseline='middle';
- c.font='900 '+(p.num>=10?.97:1.12)+'px "Arial Black", Arial, sans-serif';
- c.scale(.94,1);c.fillText(String(p.num),0,.055);c.restore();
+ c.drawImage(...numberImage(p.num,light(k.color)));c.restore();
 }
 function drawBall(){
  const c=ctx,[x,y]=project(ball.x,ball.y);
@@ -849,6 +921,7 @@ function gesture(){
    d:Math.max(1,len(a.clientX-b.clientX,a.clientY-b.clientY))};
 }
 function pointerDown(e){
+ $('#screenHint').hidden=true;
  if(modal.open||e.button!==0||fingers.size>=2)return;
  fingers.set(e.pointerId,e);game.setPointerCapture(e.pointerId);
  if(fingers.size===2){
